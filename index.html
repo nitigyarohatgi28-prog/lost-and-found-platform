@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lost &amp; Found Detective</title>
+<meta name="description" content="Multi-agent AI that matches lost and found items across campuses, public spaces and events, verifies owners and coordinates safe recovery.">
+<style>
+@layer reset, tokens, base, layout, components, utilities;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  * { margin: 0; }
+  img { max-width: 100%; display: block; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+}
+
+@layer tokens {
+  :root {
+    --slate-950: oklch(0.2 0.025 255);
+    --slate-800: oklch(0.3 0.03 255);
+    --slate-600: oklch(0.45 0.03 255);
+    --alabaster: oklch(0.975 0.012 85);
+    --alabaster-2: oklch(0.94 0.02 85);
+    --mint: oklch(0.945 0.045 175);
+    --mint-2: oklch(0.88 0.07 178);
+    --teal: oklch(0.5 0.11 190);
+    --teal-ink: oklch(0.32 0.07 195);
+    --sand: oklch(0.92 0.06 80);
+    --sand-2: oklch(0.84 0.1 75);
+    --amber: oklch(0.72 0.16 65);
+    --amber-ink: oklch(0.4 0.09 55);
+    --ok: oklch(0.58 0.14 150);
+    --warn: oklch(0.7 0.15 70);
+    --bad: oklch(0.58 0.2 25);
+    --ink: oklch(0.22 0.02 255);
+    --r: 14px;
+    --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font-body); color: var(--ink); line-height: 1.55; background: var(--alabaster); }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.1; letter-spacing: -0.015em; }
+  h1 { font-size: clamp(2.5rem, 7vw, 4.8rem); }
+  h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+  h3 { font-size: 1.2rem; }
+  p { max-width: 62ch; }
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+}
+
+@layer layout {
+  .wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+  section { padding-block: clamp(3.5rem, 8vw, 6rem); }
+  .hero { background: var(--slate-950); color: var(--alabaster); position: relative; overflow: clip; }
+  .hero-grid { display: grid; gap: 3rem; grid-template-columns: 1.1fr 0.9fr; align-items: center;
+    @media (max-width: 860px) { grid-template-columns: 1fr; } }
+  .workflow { background: var(--alabaster); }
+  .bench { background: var(--mint); }
+  .recovery { background: var(--sand); }
+  footer { background: var(--slate-950); color: var(--alabaster-2); padding-block: 2rem; font-size: .9rem; }
+  .section-head { display: grid; gap: .8rem; margin-bottom: 2.2rem; }
+}
+
+@layer components {
+  nav { background: var(--slate-950); position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--slate-800);
+    .wrap { display: flex; justify-content: space-between; align-items: center; padding-block: .8rem; gap: 1rem; flex-wrap: wrap; }
+    a { color: var(--alabaster-2); text-decoration: none; font-size: .92rem; margin-left: 1.2rem;
+      &:hover { color: var(--amber); } }
+    .brand { color: white; font-family: var(--font-display); font-size: 1.15rem; margin: 0; }
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1.4rem; list-style: none; padding: 0;
+    li { border: 1px solid var(--slate-600); border-radius: 999px; padding: .25rem .8rem; font-size: .85rem; color: var(--alabaster-2); } }
+  .btn { display: inline-block; border: 0; cursor: pointer; background: var(--amber); color: var(--slate-950); font-weight: 650;
+    padding: .75rem 1.3rem; border-radius: 10px; text-decoration: none; transition: transform .15s, filter .15s;
+    &:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    &[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+    &.ghost { background: transparent; color: inherit; border: 1.5px solid currentColor; } }
+  .lede { font-size: 1.15rem; color: var(--alabaster-2); margin-block: 1.2rem 1.6rem; }
+
+  /* hero live scan */
+  .scan { background: var(--slate-800); border-radius: var(--r); padding: 1.2rem; border: 1px solid var(--slate-600); display: grid; gap: .9rem;
+    .row { display: grid; grid-template-columns: 1fr auto 1fr; gap: .8rem; align-items: center; }
+    .item { background: var(--slate-950); border-radius: 10px; padding: .8rem; font-size: .85rem; min-height: 5.2rem;
+      b { display: block; color: var(--amber); margin-bottom: .2rem; font-family: var(--font-mono); font-size: .75rem; } }
+    .ring { width: 4.2rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-family: var(--font-mono);
+      background: conic-gradient(var(--amber) calc(var(--p, 0) * 1%), var(--slate-950) 0); position: relative;
+      &::after { content: attr(data-v); position: absolute; inset: 6px; background: var(--slate-800); border-radius: 50%; display: grid; place-items: center; } }
+    .log { font-family: var(--font-mono); font-size: .78rem; color: var(--mint-2); min-height: 4.5rem; } }
+
+  /* workflow agents */
+  .agents { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .agent { background: white; border: 1px solid var(--alabaster-2); border-radius: var(--r); padding: 1.2rem; container-type: inline-size;
+    border-top: 5px solid var(--c, var(--teal));
+    .role { font-family: var(--font-mono); font-size: .75rem; color: var(--slate-600); }
+    p { font-size: .93rem; margin-top: .4rem; }
+    @container (min-width: 260px) { h3 { font-size: 1.35rem; } } }
+  .domains { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 2.5rem;
+    div { padding: 1rem 0; border-top: 2px solid var(--slate-950); font-size: .93rem; strong { display: block; font-family: var(--font-display); font-size: 1.15rem; } } }
+
+  /* tabs */
+  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1.2rem;
+    button { border: 1.5px solid var(--teal-ink); background: transparent; border-radius: 999px; padding: .55rem 1.1rem; cursor: pointer; color: var(--teal-ink); font-weight: 600;
+      &[aria-selected="true"] { background: var(--teal-ink); color: white; } } }
+  .panel { background: white; border-radius: var(--r); padding: clamp(1rem, 3vw, 2rem); box-shadow: 0 1px 0 var(--mint-2); container-type: inline-size;
+    &[hidden] { display: none; } }
+  .report { display: grid; gap: 1.5rem; grid-template-columns: 1fr;
+    @container (min-width: 640px) { grid-template-columns: 1.3fr 1fr; } }
+  .fields { display: grid; gap: .9rem; grid-template-columns: 1fr 1fr;
+    @container (max-width: 480px) { grid-template-columns: 1fr; }
+    .full { grid-column: 1 / -1; } }
+  label { display: grid; gap: .3rem; font-size: .88rem; font-weight: 600; color: var(--slate-800); }
+  input, select, textarea { border: 1.5px solid var(--mint-2); border-radius: 8px; padding: .55rem .7rem; background: var(--alabaster); font-weight: 400; }
+  .seg { display: flex; border: 1.5px solid var(--teal-ink); border-radius: 10px; overflow: hidden;
+    button { flex: 1; border: 0; padding: .6rem; background: transparent; cursor: pointer; font-weight: 600;
+      &[aria-pressed="true"] { background: var(--teal-ink); color: white; } } }
+  .drop { border: 2px dashed var(--teal); border-radius: var(--r); min-height: 13rem; display: grid; place-items: center; text-align: center; padding: 1rem; cursor: pointer; background: var(--mint);
+    img { max-height: 11rem; border-radius: 8px; } }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem;
+    span { background: var(--mint-2); color: var(--teal-ink); border-radius: 6px; padding: .15rem .5rem; font-size: .78rem; font-family: var(--font-mono); } }
+
+  /* matches */
+  .match-grid { display: grid; gap: 1.5rem; grid-template-columns: 1fr;
+    @container (min-width: 700px) { grid-template-columns: 1fr 1.1fr; } }
+  .cand { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; width: 100%; text-align: left; background: var(--alabaster); border: 1.5px solid transparent; border-radius: 12px; padding: .7rem; cursor: pointer; margin-bottom: .6rem;
+    &[aria-pressed="true"] { border-color: var(--teal); background: var(--mint); }
+    .ico { font-size: 1.6rem; width: 2.6rem; text-align: center; }
+    small { color: var(--slate-600); display: block; }
+    .score { font-family: var(--font-mono); font-weight: 700; color: var(--teal-ink); } }
+  .bars { display: grid; gap: .5rem; margin-block: 1rem;
+    .bar { display: grid; grid-template-columns: 6.5rem 1fr 2.6rem; gap: .5rem; align-items: center; font-size: .82rem;
+      i { height: .55rem; border-radius: 99px; background: var(--alabaster-2); overflow: hidden; display: block;
+        &::after { content: ""; display: block; height: 100%; width: var(--w); background: var(--teal); transition: width .5s; } } } }
+  .q { background: var(--alabaster); border-radius: 10px; padding: .9rem; margin-bottom: .7rem;
+    p { font-weight: 600; margin-bottom: .5rem; font-size: .93rem; }
+    .opts { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .opts button { border: 1.5px solid var(--mint-2); background: white; border-radius: 8px; padding: .35rem .7rem; cursor: pointer;
+      &.right { background: var(--ok); color: white; border-color: var(--ok); }
+      &.wrong { background: var(--bad); color: white; border-color: var(--bad); } } }
+  .meter { height: .7rem; background: var(--alabaster-2); border-radius: 99px; overflow: hidden; margin-block: .6rem;
+    i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .4s; } }
+  .notice { padding: .8rem 1rem; border-radius: 10px; background: var(--mint); font-size: .92rem; margin-top: .8rem;
+    &.ok { background: oklch(0.9 0.1 150); } &.bad { background: oklch(0.9 0.07 25); } }
+
+  /* timeline */
+  .timeline { list-style: none; padding: 0; display: grid; gap: 0; position: relative;
+    li { display: grid; grid-template-columns: 2.4rem 1fr; gap: 1rem; padding-bottom: 1.4rem; position: relative;
+      &::before { content: ""; position: absolute; left: 1.1rem; top: 2.2rem; bottom: 0; width: 2px; background: var(--sand-2); }
+      &:last-child::before { display: none; }
+      .dot { width: 2.2rem; aspect-ratio: 1; border-radius: 50%; background: var(--alabaster); border: 2px solid var(--sand-2); display: grid; place-items: center; font-size: 1rem; z-index: 1; }
+      &.done .dot { background: var(--ok); border-color: var(--ok); color: white; }
+      &.now .dot { background: var(--amber); border-color: var(--amber); animation: pulse 1.6s infinite; }
+      &:not(.done):not(.now) { opacity: .5; }
+      .who { font-family: var(--font-mono); font-size: .76rem; color: var(--amber-ink); }
+      p { font-size: .93rem; } } }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 8px oklch(0.72 0.16 65 / .25); } }
+
+  /* recovery */
+  .rec-grid { display: grid; gap: 1.5rem; grid-template-columns: 1fr 1fr; align-items: start;
+    @media (max-width: 860px) { grid-template-columns: 1fr; } }
+  .card { background: var(--alabaster); border-radius: var(--r); padding: 1.4rem; border: 1px solid var(--sand-2); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: 1rem;
+    div { background: white; border-radius: 10px; padding: .8rem; text-align: center; b { display: block; font-family: var(--font-display); font-size: 1.7rem; color: var(--amber-ink); } font-size: .8rem; } }
+  .spots { display: grid; gap: .5rem; margin-top: .8rem;
+    button { text-align: left; background: white; border: 1.5px solid var(--sand-2); border-radius: 10px; padding: .7rem; cursor: pointer;
+      &[aria-pressed="true"] { border-color: var(--amber-ink); background: oklch(0.96 0.05 80); } } }
+  .code { font-family: var(--font-mono); font-size: 1.6rem; letter-spacing: .25em; background: var(--slate-950); color: var(--amber); padding: .7rem 1rem; border-radius: 10px; display: inline-block; margin-block: .6rem; }
+}
+</style>
+</head>
+<body>
+<nav aria-label="Primary">
+  <div class="wrap">
+    <p class="brand">Lost &amp; Found Detective</p>
+    <div><a href="#how">How it works</a><a href="#bench">Try it</a><a href="#recovery">Recovery</a></div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Every lost thing has a trail. Our agents follow it.</h1>
+      <p class="lede">Report a lost or found item once. Four cooperating AI agents compare photos, descriptions, times and places, quiz the claimant, and arrange a safe hand-off.</p>
+      <ul class="tags" aria-label="Domains">
+        <li>Campus Life</li><li>Automation</li><li>Image Intelligence</li><li>Multi-Agent Collaboration</li>
+      </ul>
+      <a class="btn" href="#bench">Report an item</a>
+      <a class="btn ghost" href="#how" style="margin-left:.5rem">See the agents</a>
+    </div>
+    <div class="scan" aria-live="polite" aria-label="Live matching demo">
+      <div class="row">
+        <div class="item"><b>LOST · 09:12</b>Black wallet, student ID inside, Library 2F</div>
+        <div class="ring" id="ring" data-v="0%" style="--p:0"></div>
+        <div class="item"><b>FOUND · 10:40</b>Black bifold wallet, ID card, Library desk 14</div>
+      </div>
+      <div class="log" id="log"></div>
+      <button class="btn" id="rerun" type="button">Run match again</button>
+    </div>
+  </div>
+</header>
+
+<section class="workflow" id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Four agents, one handoff chain</h2>
+      <p>Each agent owns a single job and passes its findings to the next, so staff never sort through a lost property box by hand.</p>
+    </div>
+    <div class="agents">
+      <article class="agent" style="--c:var(--teal)"><span class="role">Agent 1</span><h3>Vision Scout</h3><p>Reads photos for colour, brand, wear, text and logos, then writes searchable tags.</p></article>
+      <article class="agent" style="--c:oklch(0.6 0.12 250)"><span class="role">Agent 2</span><h3>Match Analyst</h3><p>Scores candidates on image similarity, description, time gap and distance between locations.</p></article>
+      <article class="agent" style="--c:var(--amber)"><span class="role">Agent 3</span><h3>Verifier</h3><p>Asks private questions only the true owner can answer, drawn from details the finder never published.</p></article>
+      <article class="agent" style="--c:var(--ok)"><span class="role">Agent 4</span><h3>Courier</h3><p>Notifies both people and books a safe pickup at a staffed or camera-covered spot.</p></article>
+    </div>
+    <div class="domains">
+      <div><strong>Campus Life</strong>Library desks, lecture halls, dorms and shuttles.</div>
+      <div><strong>Automation</strong>Matching, alerts and follow-ups run without staff.</div>
+      <div><strong>Image Intelligence</strong>Photo features beat vague text descriptions.</div>
+      <div><strong>Multi-Agent Collaboration</strong>Specialists share one case file.</div>
+    </div>
+  </div>
+</section>
+
+<section class="bench" id="bench">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Detective workbench</h2>
+      <p>Try the three stages. Demo data only; nothing leaves your browser.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Workbench">
+      <button role="tab" aria-selected="true" aria-controls="p1" id="t1">1. Report an item</button>
+      <button role="tab" aria-selected="false" aria-controls="p2" id="t2">2. Matches &amp; verification</button>
+      <button role="tab" aria-selected="false" aria-controls="p3" id="t3">3. Agent timeline</button>
+    </div>
+
+    <div class="panel" id="p1" role="tabpanel" aria-labelledby="t1">
+      <form class="report" id="form">
+        <div class="fields">
+          <div class="full seg" role="group" aria-label="Report type">
+            <button type="button" aria-pressed="true" data-type="Lost">I lost something</button>
+            <button type="button" aria-pressed="false" data-type="Found">I found something</button>
+          </div>
+          <label>Category
+            <select id="cat"><option>Wallet</option><option>ID card</option><option>Electronics</option><option>Book</option><option>Accessory</option></select></label>
+          <label>Location
+            <select id="loc"><option>Library, 2nd floor</option><option>Student Union</option><option>Science Hall B</option><option>North shuttle stop</option><option>Event hall</option></select></label>
+          <label>Date and time <input type="datetime-local" id="when"></label>
+          <label>Contact (hidden from finder) <input type="email" id="mail" placeholder="you@campus.edu"></label>
+          <label class="full">Description <textarea id="desc" rows="3" placeholder="Black bifold wallet, scratched corner, student ID inside"></textarea></label>
+          <div class="full"><button class="btn" type="submit" style="background:var(--teal-ink);color:white">Send to agents</button></div>
+          <p class="full notice" id="sent" hidden></p>
+        </div>
+        <div>
+          <label class="drop" for="img" id="dropzone"><span>Tap to add a photo<br><small>Image Scout extracts tags</small></span></label>
+          <input type="file" id="img" accept="image/*" hidden>
+          <div class="chips" id="chips" aria-live="polite"></div>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel" id="p2" role="tabpanel" aria-labelledby="t2" hidden>
+      <div class="match-grid">
+        <div>
+          <h3 style="margin-bottom:.8rem">Candidates for your lost wallet</h3>
+          <div id="cands"></div>
+        </div>
+        <div>
+          <h3 id="mt">Match confidence</h3>
+          <div class="bars" id="bars"></div>
+          <h3 style="font-size:1.05rem">Ownership check</h3>
+          <div id="qs"></div>
+          <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+          <p class="notice" id="vstat">Answer both questions to unlock recovery.</p>
+          <button class="btn" id="unlock" type="button" style="margin-top:.8rem;background:var(--teal-ink);color:white" disabled>Unlock recovery</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="p3" role="tabpanel" aria-labelledby="t3" hidden>
+      <ol class="timeline" id="tl"></ol>
+      <button class="btn" id="advance" type="button" style="background:var(--teal-ink);color:white">Advance agents</button>
+    </div>
+  </div>
+</section>
+
+<section class="recovery" id="recovery">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Recovery &amp; campus report</h2>
+      <p>Handoffs happen in watched places, with a one-time code that proves the right person arrived.</p>
+    </div>
+    <div class="rec-grid">
+      <div class="card">
+        <h3>Choose a safe pickup spot</h3>
+        <div class="spots" id="spots"></div>
+        <p style="margin-top:1rem" id="pick">Pick a spot to generate your pickup code.</p>
+        <div id="codeBox" hidden><span class="code" id="code"></span><p>Show this code to the desk. It expires in 24 hours.</p></div>
+      </div>
+      <div class="card">
+        <h3>This term on campus</h3>
+        <div class="stats"><div><b>78%</b>items returned</div><div><b>4.2h</b>median time to match</div><div><b>312</b>owners verified</div></div>
+        <p style="margin-top:1rem;font-size:.92rem">Library and Student Union account for most reports. The agents suggest moving a drop-box to the Library entrance, where 41% of found items turn up.</p>
+        <p style="margin-top:.8rem;font-size:.8rem;color:var(--amber-ink)">Sample figures for demonstration.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">The Lost &amp; Found Detective is a concept demo. Campus Life · Automation · Image Intelligence · Multi-Agent Collaboration</div></footer>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* hero scan */
+const steps = [
+  ["Vision Scout: black leather, bifold, scratch on corner", 34],
+  ["Match Analyst: same building, 88 min apart", 71],
+  ["Match Analyst: ID card text partly legible", 92],
+  ["Verifier: sending 2 private questions to owner", 94]
+];
+let heroTimer;
+function runHero() {
+  clearInterval(heroTimer);
+  const ring = $("#ring"), log = $("#log"); let i = 0;
+  log.textContent = ""; ring.style.setProperty("--p", 0); ring.dataset.v = "0%";
+  heroTimer = setInterval(() => {
+    if (i >= steps.length) return clearInterval(heroTimer);
+    const [t, p] = steps[i++];
+    log.innerHTML += "&gt; " + t + "<br>";
+    ring.style.setProperty("--p", p); ring.dataset.v = p + "%";
+  }, 900);
+}
+$("#rerun").onclick = runHero; runHero();
+
+/* tabs */
+const tabs = $$('[role="tab"]');
+function showTab(t) {
+  tabs.forEach(b => { const on = b === t; b.setAttribute("aria-selected", on); $("#" + b.getAttribute("aria-controls")).hidden = !on; });
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => showTab(t);
+  t.onkeydown = e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); showTab(n); } };
+});
+
+/* report form */
+const when = $("#when"); const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); when.value = d.toISOString().slice(0, 16);
+let rtype = "Lost";
+$$(".seg button").forEach(b => b.onclick = () => { $$(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); rtype = b.dataset.type; });
+$("#img").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const dz = $("#dropzone"); dz.innerHTML = "";
+  const im = new Image(); im.alt = "Preview of uploaded item"; im.src = URL.createObjectURL(f); dz.append(im);
+  const cat = $("#cat").value.toLowerCase();
+  const tags = [cat, "dark tone", "edge wear", "text detected", "logo: none"];
+  $("#chips").innerHTML = tags.map(t => `<span>${t}</span>`).join("");
+};
+$("#form").onsubmit = e => {
+  e.preventDefault();
+  const n = $("#sent"); n.hidden = false;
+  n.textContent = `${rtype} report filed for ${$("#cat").value} at ${$("#loc").value}. Agents found 3 candidates.`;
+  setTimeout(() => showTab($("#t2")), 900);
+};
+
+/* matches */
+const cands = [
+  { ico: "👛", n: "Black bifold wallet", w: "Library desk 14 · 10:40", s: 94, b: [["Image", 96], ["Description", 92], ["Time gap", 90], ["Location", 98]] },
+  { ico: "🪪", n: "Student ID card", w: "Union lost box · yesterday", s: 61, b: [["Image", 55], ["Description", 70], ["Time gap", 48], ["Location", 66]] },
+  { ico: "🎧", n: "Black earbud case", w: "Science Hall B · 08:55", s: 32, b: [["Image", 28], ["Description", 35], ["Time gap", 40], ["Location", 25]] }
+];
+const questions = [
+  { q: "What is inside the coin pocket?", o: ["Library card", "Bus pass", "Nothing"], a: 1 },
+  { q: "Which corner is scratched?", o: ["Top left", "Bottom right", "Top right"], a: 1 }
+];
+let sel = 0, solved = new Set();
+function renderCands() {
+  $("#cands").innerHTML = cands.map((c, i) => `<button class="cand" aria-pressed="${i === sel}" data-i="${i}"><span class="ico">${c.ico}</span><span>${c.n}<small>${c.w}</small></span><span class="score">${c.s}%</span></button>`).join("");
+  $$(".cand").forEach(b => b.onclick = () => { sel = +b.dataset.i; solved.clear(); renderCands(); renderDetail(); });
+}
+function renderDetail() {
+  const c = cands[sel];
+  $("#mt").textContent = `Match confidence: ${c.s}%`;
+  $("#bars").innerHTML = c.b.map(([k, v]) => `<div class="bar"><span>${k}</span><i style="--w:${v}%"></i><span>${v}%</span></div>`).join("");
+  const ok = sel === 0;
+  $("#qs").innerHTML = ok ? questions.map((x, i) => `<div class="q"><p>${x.q}</p><div class="opts">${x.o.map((o, j) => `<button data-q="${i}" data-j="${j}">${o}</button>`).join("")}</div></div>`).join("")
+    : `<p class="notice bad">Confidence is below 80%. The Verifier only questions strong matches.</p>`;
+  $$(".opts button").forEach(b => b.onclick = () => {
+    const i = +b.dataset.q, good = +b.dataset.j === questions[i].a;
+    $$(`[data-q="${i}"]`).forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(good ? "right" : "wrong");
+    good ? solved.add(i) : solved.delete(i);
+    update();
+  });
+  update();
+}
+function update() {
+  const n = solved.size, all = sel === 0 && n === questions.length;
+  $("#meter").style.width = (sel === 0 ? n / questions.length * 100 : 0) + "%";
+  const s = $("#vstat"); s.className = "notice" + (all ? " ok" : "");
+  s.textContent = all ? "Ownership verified. Both parties will be notified." : sel === 0 ? `${n} of ${questions.length} correct. Wrong answers can be retried.` : "Select the 94% match to verify.";
+  $("#unlock").disabled = !all;
+}
+$("#unlock").onclick = () => { advanceTo = 3; renderTL(); showTab($("#t3")); };
+renderCands(); renderDetail();
+
+/* timeline */
+const events = [
+  ["Vision Scout", "Photo analysed: black leather wallet, scratch detected.", "🔍"],
+  ["Match Analyst", "Found a 94% match 88 minutes and 20 metres apart.", "🧩"],
+  ["Verifier", "Two private questions sent to the owner.", "❓"],
+  ["Verifier", "Owner answered correctly. Identity confirmed.", "✅"],
+  ["Courier", "Finder and owner notified. Pickup options sent.", "🔔"],
+  ["Courier", "Handoff at Library Help Desk, code issued, case closed.", "🤝"]
+];
+let advanceTo = 2;
+function renderTL() {
+  $("#tl").innerHTML = events.map((e, i) => `<li class="${i < advanceTo ? "done" : i === advanceTo ? "now" : ""}"><span class="dot">${i < advanceTo ? "✓" : e[2]}</span><div><span class="who">${e[0]}</span><p>${e[1]}</p></div></li>`).join("");
+  $("#advance").disabled = advanceTo >= events.length;
+}
+$("#advance").onclick = () => { advanceTo++; renderTL(); };
+renderTL();
+
+/* recovery */
+const spots = [["Library Help Desk", "Staffed 8am to 10pm"], ["Student Union security office", "Camera covered, open 24h"], ["Campus police lobby", "Staffed, best for ID cards and phones"]];
+$("#spots").innerHTML = spots.map((s, i) => `<button data-i="${i}" aria-pressed="false"><b>${s[0]}</b><br><small>${s[1]}</small></button>`).join("");
+$$("#spots button").forEach(b => b.onclick = () => {
+  $$("#spots button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("#pick").textContent = "Pickup booked at " + spots[b.dataset.i][0] + ".";
+  $("#code").textContent = String(Math.floor(1000 + Math.random() * 9000)) ;
+  $("#codeBox").hidden = false;
+});
+</script>
+</body>
+</html>
